@@ -6,7 +6,7 @@ import { ThemeProvider, CssBaseline } from '@mui/material';
 import theme from './theme';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <BrowserRouter basename="/restaurantPOS">
+  <BrowserRouter basename="/">
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <App />
