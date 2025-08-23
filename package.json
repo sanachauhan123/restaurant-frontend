@@ -1,7 +1,7 @@
 {
   "name": "restaurant-frontend",
   "private": true,
-  "homepage": "https://stridedge.tech/restaurantPOS",
+  "homepage": "/",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
