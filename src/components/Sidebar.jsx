@@ -25,6 +25,7 @@ const drawerWidth = 240;
 
 const menuItems = [
   { label: 'Dashboard', value: '', icon: <DashboardIcon /> },
+  { label: 'Users', value: 'users', icon: <ReceiptIcon /> },
   { label: 'CurrentTables', value: 'orders', icon: <ReceiptIcon /> },
   { label: 'Menu', value: 'menu', icon: <RestaurantMenuIcon /> },
   { label: 'Category', value: 'categories', icon: <RestaurantMenuIcon /> },

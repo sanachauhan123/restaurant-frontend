@@ -25,6 +25,7 @@ const Settings = () => {
   });
 
   const token = localStorage.getItem('restaurant_token');
+  const [loading, setLoading] = useState(true);
 // console.log(process.env.NODE_ENV);
 
   const fetchSettings = async () => {
@@ -38,6 +39,8 @@ const Settings = () => {
       }
     } catch (err) {
       console.error(err.response?.data || err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -64,7 +67,7 @@ const Settings = () => {
   return (
     <Box>
       <Typography variant="h5" gutterBottom>Restaurant Settings</Typography>
-
+      {loading ? <Typography>Loading settings...</Typography> : (
       <Paper sx={{ p: 3, mb: 3 }}>
         {/* Restaurant Info */}
         <TextField
@@ -108,7 +111,7 @@ const Settings = () => {
           <InputLabel>GST Type</InputLabel>
           <Select
             name="gstType"
-            value={form.gstType}
+            value={form.gstType || 'none'}
             label="GST Type"
             onChange={handleChange}
           >
@@ -177,7 +180,7 @@ const Settings = () => {
           <InputLabel>Printer Paper Size</InputLabel>
           <Select
             name="printerPaperSize"
-            value={form.printerPaperSize}
+            value={form.printerPaperSize || '80mm'}
             label="Printer Paper Size"
             onChange={handleChange}
           >
@@ -208,6 +211,7 @@ const Settings = () => {
           Save Settings
         </Button>
       </Paper>
+      )}
     </Box>
   );
 };

@@ -67,22 +67,52 @@ const Orders = () => {
   const handleAddItem = () => {
     setFormData(prev => ({
       ...prev,
-      items: [...prev.items, { menuId: '', name: '', quantity: 1, price: 0 }]
+      items: [
+        ...prev.items,
+        { menuId: '', name: '', quantity: 1, price: 0 }
+      ]
     }));
   };
 
   const handleItemChange = (index, key, value) => {
-    const items = [...formData.items];
-    if (key === 'menuId') {
-      const selectedMenu = menu.find(m => m._id === value);
-      items[index].menuId = value;
-      items[index].name = selectedMenu?.name || '';
-      items[index].price = selectedMenu?.price || 0;
-    } else {
-      items[index][key] = value;
-    }
-    setFormData(prev => ({ ...prev, items }));
+    setFormData(prev => {
+      const items = [...prev.items];
+
+      if (key === 'menuId') {
+        const selectedMenu = menu.find(m => m._id === value);
+        const newItem = {
+          ...items[index],
+          menuId: value,
+          name: selectedMenu?.name || '',
+          price: selectedMenu?.price || 0
+        };
+
+        // Check if another row already has the same menuId
+        const dupIndex = items.findIndex(
+          (item, i) => i !== index && item.menuId === value
+        );
+
+        if (dupIndex !== -1) {
+          // Merge quantity and keep price from the menu (or latest)
+          items[dupIndex] = {
+            ...items[dupIndex],
+            quantity:
+              Number(items[dupIndex].quantity) + Number(newItem.quantity),
+            price: newItem.price // or keep the old price if you prefer
+          };
+          // Remove the current (duplicate) row
+          items.splice(index, 1);
+        } else {
+          items[index] = newItem;
+        }
+      } else {
+        items[index] = { ...items[index], [key]: value };
+      }
+
+      return { ...prev, items };
+    });
   };
+
 
   const handleSave = async () => {
     try {
@@ -131,19 +161,33 @@ const Orders = () => {
   const BASENAME = window.location.hostname === "localhost" ? "" : "/restaurantPOS";
   const columns = [
     { field: 'tableId', headerName: 'Table', width: 100 },
-    {
+    /*{
       field: 'items',
       headerName: 'Items',
       width: 300,
       renderCell: (params) =>
         params.row.items.map(item => `${item.name} (x${item.quantity})`).join(', ')
+    },*/
+    {
+      field: 'items',
+      headerName: 'Items',
+      flex: 3,
+      renderCell: (params) => (
+        <div style={{ whiteSpace: 'normal', lineHeight: '1.5' }}>
+          {params.row.items.map((item, index) => (
+            <div key={index}>
+              {item.name} (x{item.quantity})
+            </div>
+          ))}
+        </div>
+      )
     },
     { field: 'totalAmount', headerName: 'Total ₹', width: 100 },
     { field: 'status', headerName: 'Status', width: 130 },
     {
       field: 'actions',
       headerName: 'Actions',
-      width: 250,
+      width: 500,
       renderCell: (params) => (
         <>
           <Button

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Box, Typography, Button, Divider } from '@mui/material';
+import { Box, Typography, Button, Divider, Dialog, DialogTitle, DialogContent, TextField, DialogActions, Autocomplete } from '@mui/material';
+
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import API_BASE_URL from '../config';
@@ -7,10 +8,15 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
 const Invoice = () => {
+  const [openDialog, setOpenDialog] = useState(false);
+  const [customer, setCustomer] = useState({ name: '', contact: '' });
+  const [options, setOptions] = useState([]);
+  const [pendingAction, setPendingAction] = useState(null);
   const { orderId } = useParams();
  // console.log('orderId from params:', orderId);
   const [data, setData] = useState(null);
   const [settings, setSettings] = useState({});
+  const [discountPercent, setDiscountPercent] = useState(0);
   const token = localStorage.getItem('restaurant_token');
   //console.log(token)
   const printRef = useRef();
@@ -43,6 +49,40 @@ const Invoice = () => {
   }
 };
 
+const searchUsers = async (q) => {
+  if (!q) return;
+  try {
+    const res = await axios.get(`${API_BASE_URL}/user/search?q=${q}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    setOptions(res.data);
+  } catch (err) {
+    console.error(err);
+  }
+};
+
+// Save user
+const saveUser = async () => {
+  try {
+    await axios.post(`${API_BASE_URL}/user`, customer, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    setOpenDialog(false);
+
+    // Call the pending action now
+    if (pendingAction) {
+      pendingAction();
+      setPendingAction(null);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+};
+
+ const askCustomerBeforeAction = (actionFn) => {
+        setPendingAction(() => actionFn);
+        setOpenDialog(true);
+      };
   const fetchSettings = async () => {
     console.log(API_BASE_URL)
     try {
@@ -106,7 +146,7 @@ const Invoice = () => {
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
-      format: isThermal ? [width, canvas.height / 4] : 'a4',
+      format: 'a4',
     });
 
     const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -133,6 +173,9 @@ if (!data || !settings || Object.keys(settings).length === 0)
 
   const { order, billing } = data;
 
+  const discountAmount = (billing.subtotal * discountPercent) / 100;
+  const totalAfterDiscount = billing.total - discountAmount;
+
   const isThermal = settings.printerPaperSize === '58mm' || settings.printerPaperSize === '80mm';
 
   return (
@@ -155,6 +198,15 @@ if (!data || !settings || Object.keys(settings).length === 0)
           <Typography>Status: {order.status}</Typography>
           <Typography>Date: {new Date(order.createdAt).toLocaleString()}</Typography>
         </Box>
+
+        {/* Customer Info */}
+        {customer.name && (
+          <Box sx={{ mt: 1 }}>
+            <Typography className="bold">Customer:</Typography>
+            <Typography>Name: {customer.name}</Typography>
+            <Typography>Contact: {customer.contact}</Typography>
+          </Box>
+        )}
 
         <Divider className="divider" />
 
@@ -213,9 +265,28 @@ if (!data || !settings || Object.keys(settings).length === 0)
                 <td className="right">{billing.currency}{billing.serviceCharge.toFixed(2)}</td>
               </tr>
             )}
+            {(billing.discount > 0 || discountPercent > 0) && (
+              <tr>
+                <td>
+                  Discount (
+                  {discountPercent > 0
+                    ? `${discountPercent}%`
+                    : `${billing.currency}${billing.discount.toFixed(2)}`}
+                  )
+                </td>
+                <td className="right">
+                  -{billing.currency}
+                  {discountPercent > 0
+                    // percentage discount
+                    ? (billing.subtotal * (discountPercent / 100)).toFixed(2)
+                    // absolute discount
+                    : billing.discount.toFixed(2)}
+                </td>
+              </tr>
+            )}
             <tr className="bold">
               <td>Total</td>
-              <td className="right">{billing.currency}{billing.total.toFixed(2)}</td>
+              <td className="right">{billing.currency}{totalAfterDiscount.toFixed(2)}</td>
             </tr>
           </tbody>
         </table>
@@ -230,26 +301,100 @@ if (!data || !settings || Object.keys(settings).length === 0)
         )}
       </Box>
 
-      {/* Action Buttons */}
+      <Box sx={{ my: 1, display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+        {[10, 15, 20, 25].map((d) => (
+          <Button
+            key={d}
+            variant={discountPercent === d ? "contained" : "outlined"}
+            size="small"
+            onClick={() => setDiscountPercent(d)}
+            disabled={order.status === 'Paid'}
+          >
+            {d}%
+          </Button>
+        ))}
+
+        <TextField
+          type="number"
+          size="small"
+          label="Custom %"
+          value={discountPercent}
+          onChange={(e) => setDiscountPercent(Number(e.target.value) || 0)}
+          sx={{ width: 100 }}
+          disabled={order.status === 'Paid'}
+        />
+      </Box>
+
+      {/* ACTION BUTTONS */}
       <Box sx={{ mt: 2, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-        <Button variant="contained" onClick={() => handlePrint(false)}>
-          Print A4
-        </Button>
-
-        <Button variant="outlined" onClick={() => handlePrint(true)}>
-          Thermal Print ({settings.printerPaperSize || '80mm'})
-        </Button>
-
-        <Button variant="contained" color="secondary" onClick={handleDownloadPDF}>
-          Download PDF
-        </Button>
-
-        {order.status === 'Unpaid' && (
-          <Button variant="outlined" color="success" onClick={handleMarkPaid}>
+        {order.status === 'pending' ? (
+          <Button
+            variant="outlined"
+            color="success"
+            onClick={() => {
+              axios.put(
+                `${API_BASE_URL}/billing/${orderId}/pay`,
+                { discountPercent },
+                { headers: { Authorization: `Bearer ${token}` } }
+              )
+              .then(() => fetchOrder())
+              .catch(err => console.error(err));
+            }}
+          >
             Mark as Paid
           </Button>
+        ) : (
+          <>
+            <Button variant="contained" onClick={() => askCustomerBeforeAction(() => handlePrint(false))}>
+              Print A4
+            </Button>
+
+            <Button variant="outlined" onClick={() => askCustomerBeforeAction(() => handlePrint(true))}>
+              Thermal Print ({settings.printerPaperSize || '80mm'})
+            </Button>
+
+            <Button variant="contained" color="secondary" onClick={() => askCustomerBeforeAction(handleDownloadPDF)}>
+              Download PDF
+            </Button>
+          </>
         )}
       </Box>
+
+      {/* CUSTOMER DIALOG */}
+      <Dialog open={openDialog} onClose={() => setOpenDialog(false)}>
+        <DialogTitle>Customer Info</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+          <Autocomplete
+            freeSolo
+            options={options.map((o) => o.name + ' (' + o.contact + ')')}
+            onInputChange={(e, value) => searchUsers(value)}
+            onChange={(e, value) => {
+              if (value) {
+                const [name, contact] = value.split(' (');
+                setCustomer({ name, contact: contact?.replace(')', '') });
+              }
+            }}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Customer Name"
+                value={customer.name}
+                onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
+              />
+            )}
+          />
+
+          <TextField
+            label="Mobile / Email"
+            value={customer.contact}
+            onChange={(e) => setCustomer({ ...customer, contact: e.target.value })}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenDialog(false)}>Cancel</Button>
+          <Button variant="contained" onClick={saveUser}>Save & Continue</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

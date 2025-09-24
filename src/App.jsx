@@ -4,6 +4,7 @@ import { Routes, Route, useNavigate  } from 'react-router-dom';
 import Login from './pages/Login';
 import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
+import Users from './pages/Users';
 import Orders from './pages/Orders';
 import Category from './pages/Category';
 import Menu from './pages/Menu';
@@ -28,6 +29,7 @@ const App = () => {
       <Route path="/" element={<Login />} />
       <Route path="/dashboard" element={<DashboardLayout />}>
         <Route index element={<Dashboard />} />
+        <Route path="users" element={<Users />} />
         <Route path="orders" element={<Orders />} />
         <Route path="invoice/:orderId" element={<Invoice />} />
         <Route path="menu" element={<Menu />} />
