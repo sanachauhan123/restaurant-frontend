@@ -190,7 +190,7 @@ const Orders = () => {
       width: 500,
       renderCell: (params) => (
         <>
-          <Button
+          {/* <Button
             onClick={() => handleStatusChange(params.row._id, 'in-kitchen')}
             size="small"
             sx={{ mr: 1 }}
@@ -203,21 +203,21 @@ const Orders = () => {
             sx={{ mr: 1 }}
           >
             Served
-          </Button>
-          {/* <Button
+          </Button> */}
+           <Button
             onClick={() => handleDelete(params.row._id)}
             color="error"
             size="small"
           >
             Delete
-          </Button> */}
-          <Button
+          </Button> 
+          {/* <Button
             variant="outlined"
             size="small"
             onClick={() => window.open(`${BASENAME}/?invoiceId=${params.row._id}`, '_blank')}
           >
             Invoice
-          </Button>
+          </Button> */}
         </>
       )
     }
