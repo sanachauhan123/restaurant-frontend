@@ -327,7 +327,7 @@ if (!data || !settings || Object.keys(settings).length === 0)
 
       {/* ACTION BUTTONS */}
       <Box sx={{ mt: 2, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-        {order.status === 'pending' ? (
+        {order.status === 'served' ? (
           <Button
             variant="outlined"
             color="success"
